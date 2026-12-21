@@ -1,9 +1,12 @@
 import jsbsim
 import time
+from pathlib import Path
+
+FLIGHTGEAR_CONFIG = Path(__file__).resolve().parent.parent / "config" / "flightgear.xml"
 
 fdm = jsbsim.FGFDMExec(None)  # Use JSBSim default aircraft data.
 fdm.set_debug_level(0)        # quiet JSBSim's own printing
-fdm.set_output_directive("/Users/ilangoldfein/dev/FlyRL/flightgear.xml")
+fdm.set_output_directive(str(FLIGHTGEAR_CONFIG))
 fdm.load_model('c172x')
 
 fdm["ic/lat-geod-deg"] = 29.76      # Houston, scenery already loaded

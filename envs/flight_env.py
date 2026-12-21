@@ -2,6 +2,9 @@ import numpy as np
 import gymnasium as gym
 import jsbsim
 import time
+from pathlib import Path
+
+FLIGHTGEAR_CONFIG = Path(__file__).resolve().parent.parent / "config" / "flightgear.xml"
 
 class FlightEnv(gym.Env):
     def __init__(self, _render=False):
@@ -87,7 +90,7 @@ class FlightEnv(gym.Env):
         self.fdm = jsbsim.FGFDMExec(None)
         self.fdm.set_debug_level(0)
         if self.render_fg:
-            self.fdm.set_output_directive("/Users/ilangoldfein/dev/FlyRL/flightgear.xml")
+            self.fdm.set_output_directive(str(FLIGHTGEAR_CONFIG))
         self.fdm.load_model("c172x")
 
         # Starting conditions
