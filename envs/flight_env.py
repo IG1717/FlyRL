@@ -12,6 +12,8 @@ class FlightEnv(gym.Env):
         self.render_fg = _render
         self.steps_per_action = 10 # Steps to take after each agent action
         self.max_time = 60 # Amount of time in sections that simulation can run for
+        self.plane = "c172x"
+        
         
         # All controls
         self.controls = [
@@ -66,9 +68,9 @@ class FlightEnv(gym.Env):
         psi = self.fdm["attitude/psi-rad"]
         return np.array(values + [np.sin(psi), np.cos(psi)], dtype=np.float32) 
     
-    def _get_reward(self, terminated):
+    def _get_reward(self, crashed, success):
         """Reward for holding 3000 ft, heading east, wings level. Max 1.0 per step."""
-        if terminated:
+        if crashed:
             return -10.0
 
         # Errors from the target
@@ -83,6 +85,12 @@ class FlightEnv(gym.Env):
         roll_score = np.exp(-(roll / 0.5) ** 2)
 
         return float(0.5 * alt_score + 0.25 * heading_score + 0.25 * roll_score)
+    
+    def _is_crashed(self):
+        return bool(self.fdm["position/h-sl-ft"] < 500)
+    
+    def _is_success(self):
+        return False
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
@@ -91,14 +99,10 @@ class FlightEnv(gym.Env):
         self.fdm.set_debug_level(0)
         if self.render_fg:
             self.fdm.set_output_directive(str(FLIGHTGEAR_CONFIG))
-        self.fdm.load_model("c172x")
+        self.fdm.load_model(self.plane)
 
         # Starting conditions
-        self.fdm["ic/lat-geod-deg"] = 29.76
-        self.fdm["ic/long-gc-deg"] = -95.16
-        self.fdm["ic/h-sl-ft"] = 3000
-        self.fdm["ic/vc-kts"] = 100
-        self.fdm["ic/psi-true-deg"] = 90
+        self._set_start()
         self.fdm.run_ic()
 
         # Engine on
@@ -109,6 +113,13 @@ class FlightEnv(gym.Env):
 
         return self._get_obs(), info
     
+    def _set_start(self):
+        self.fdm["ic/lat-geod-deg"] = 29.76
+        self.fdm["ic/long-gc-deg"] = -95.16
+        self.fdm["ic/h-sl-ft"] = 3000
+        self.fdm["ic/vc-kts"] = 100
+        self.fdm["ic/psi-true-deg"] = 90
+        
     def step(self, action):
         if not np.size(action) == len(self.controls):
             raise ValueError("Inputted action has incorrect dimensions")
@@ -124,8 +135,10 @@ class FlightEnv(gym.Env):
                 time.sleep(self.fdm.get_delta_t())
 
         obs = self._get_obs()
-        terminated = bool(self.fdm["position/h-sl-ft"] < 500)            # crashed
-        reward = self._get_reward(terminated)
+        crashed = self._is_crashed()
+        success = self._is_success()
+        terminated = (crashed or success)
+        reward = self._get_reward(crashed, success)
         truncated = bool(self.fdm["simulation/sim-time-sec"] > self.max_time)
-        info = {}
+        info = {"crashed": crashed, "is_success": success}
         return obs, reward, terminated, truncated, info
